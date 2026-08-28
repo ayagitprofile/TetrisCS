@@ -1,0 +1,23 @@
+﻿using Raylib_cs;
+
+Raylib.SetConfigFlags(ConfigFlags.ResizableWindow);
+Raylib.InitWindow(1280, 720, "Tetris");
+
+var game = new Game(10, 20);
+
+while (!Raylib.WindowShouldClose())
+{
+
+    Raylib.BeginDrawing();
+
+    Raylib.ClearBackground(Color.FromHSV(240f, .88f, .15f));
+
+    var minSize = game.Update();
+
+    if (Raylib.GetScreenWidth() < minSize.Width * 1.1f)
+    {
+        Raylib.SetWindowSize((minSize.Position.X + minSize.Width).RoundToInt(), Raylib.GetScreenHeight());
+    }
+
+    Raylib.EndDrawing();
+}
