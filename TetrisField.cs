@@ -19,13 +19,24 @@ public struct TetrisField(int width, int height)
         {
             bool rowHasEmptyCells = false;
 
+            bool skipThisRow = false;
+
+            foreach (var (_, py) in positionsToBeSkipped)
+            {
+                if (y == py)
+                {
+                    skipThisRow = true;
+                    break;
+                }
+            }
+
+            if (skipThisRow)
+            {
+                continue;
+            }
+
             for (var x = 0; x < Width; x++)
             {
-                if (positionsToBeSkipped.Contains((x, y)))
-                {
-                    continue;
-                }
-
                 if (this[x, y] == TetrisTile.None)
                 {
                     rowHasEmptyCells = true;
