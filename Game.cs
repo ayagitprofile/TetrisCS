@@ -1,52 +1,117 @@
 using System.Numerics;
 using Raylib_cs;
 
-public struct Game(int fieldSizeX, int fieldSizeY)
+public struct Game
 {
     const float TEXT_PADDING = 10f;
+    const int FONT_SIZE = 25;
 
-    private readonly TetrisField _field = new(fieldSizeX, fieldSizeY);
+    private readonly TetrisField _field;
     private TetrisFieldRenderer _fieldRenderer = new();
 
     private float _timeSinceStart = 0f;
 
-    public readonly TetrisField Field => _field;
+    private float _dropTimer = 0f;
+
+    private int _linesDestroyed = 0;
+    private int _level = 1;
+    private int _score = 0;
+
+    public Game(int fieldSizeX, int fieldSizeY)
+    {
+        _field = new(fieldSizeX, fieldSizeY);
+
+        _field[0, 0] = Tile.Cyan;
+        _field[1, 1] = Tile.Yellow;
+        _field[2, 2] = Tile.Orange;
+        _field[3, 3] = Tile.Red;
+        _field[4, 4] = Tile.Blue;
+        _field[5, 5] = Tile.Green;
+        _field[6, 6] = Tile.Purple;
+        _field[7, 7] = Tile.Red;
+        _field[8, 8] = Tile.Yellow;
+        _field[9, 9] = Tile.Blue;
+    }
 
     /// <summary> Main game function for updating logic and UI </summary>
     /// <returns> Combined size of all ui </returns>
     public Rectangle Update()
     {
+        _level = CalculateLevel(_linesDestroyed);
+
         var dt = Raylib.GetFrameTime();
+        _dropTimer += dt;
         _timeSinceStart += dt;
+
+        if (_dropTimer >= GetDropIntervalSeconds(_level))
+        {
+            _dropTimer = 0f;
+            _field.DropTiles();
+        }
+
+        if (_field.FindDestroyableRows(out var rowsToBeDestroyed))
+        {
+            foreach (var index in rowsToBeDestroyed)
+            {
+                _field.DestroyRow(index);
+                _level = CalculateLevel(++_linesDestroyed);
+                _score += GetLineClearScore(_linesDestroyed, _level);
+            }
+        }
 
         _fieldRenderer.Render(in _field);
 
         var fieldRect = TetrisFieldRenderer.CalculateFieldOuterRect(in _field);
 
+        _fieldRenderer.Render(_field);
+
         var uiRect = AppendUIRects
         (
             fieldRect,
-            DrawTimeText(fieldRect)
+            DrawTimeText(fieldRect),
+            DrawStatsText(fieldRect)
         );
 
         return uiRect;
     }
 
+    private static int CalculateLevel(int lines) => lines / 10;
+
     private readonly Rectangle DrawTimeText(Rectangle fieldRect)
     {
         var bottomRight = fieldRect.Position + fieldRect.Size + new Vector2(TEXT_PADDING, 0f);
 
-        var minutes = (int)((_timeSinceStart + 50) / 60f);
+        var minutes = (int)(_timeSinceStart / 60f);
 
-        var text = $"Time\n{minutes.ToString("D2")}:{((_timeSinceStart + 50).RoundToInt() % 60).ToString("D2")}";
+        var text = $"Time\n{minutes.ToString("D2")}:{(_timeSinceStart.RoundToInt() % 60).ToString("D2")}";
 
-        var fontSize = 20;
+        var textSize = MeasureText(text, Raylib.GetFontDefault(), FONT_SIZE);
 
-        var textSize = MeasureText(text, Raylib.GetFontDefault(), fontSize);
-
-        Raylib.DrawText(text, bottomRight.X.RoundToInt(), bottomRight.Y.RoundToInt() - textSize.Y.RoundToInt(), fontSize, Color.RayWhite);
+        Raylib.DrawText(text, bottomRight.X.RoundToInt(), bottomRight.Y.RoundToInt() - textSize.Y.RoundToInt(), FONT_SIZE, Color.RayWhite);
 
         return new(bottomRight.X, bottomRight.Y - textSize.Y, textSize.X * 2f + TEXT_PADDING, textSize.Y);
+    }
+
+    private readonly Rectangle DrawStatsText(Rectangle fieldRect)
+    {
+        var bottomLeft = fieldRect.Position + new Vector2(-TEXT_PADDING * 2f, fieldRect.Height);
+
+        var score = DrawStatsTextElement($"Score\n{_score}", bottomLeft);
+        var level = DrawStatsTextElement($"Level \n{_level + 1}", bottomLeft with { Y = bottomLeft.Y - score.Height - TEXT_PADDING });
+        var lines = DrawStatsTextElement($"Lines \n{_linesDestroyed}", bottomLeft with { Y = bottomLeft.Y - score.Height - level.Height - TEXT_PADDING * 2 });
+
+        return AppendUIRects(score, level, lines);
+    }
+
+    private readonly Rectangle DrawStatsTextElement(string text, Vector2 bottomLeft)
+    {
+        var textSize = MeasureText(text, Raylib.GetFontDefault(), FONT_SIZE);
+
+        var scoreRect = new Rectangle(bottomLeft.X - textSize.X, bottomLeft.Y - textSize.Y, textSize);
+
+        Raylib.DrawText(text, scoreRect.Position.X.RoundToInt(), scoreRect.Position.Y.RoundToInt(), FONT_SIZE, Color.RayWhite);
+
+        return scoreRect;
     }
 
     private static Rectangle AppendUIRects(Rectangle original, params Rectangle[] extendingRects)
@@ -79,6 +144,11 @@ public struct Game(int fieldSizeX, int fieldSizeY)
 
     private static Vector2 MeasureText(string text, in Font font, float fontSize)
     {
+        if (!text.Contains('\n'))
+        {
+            return Raylib.MeasureTextEx(font, text, fontSize, 0f);
+        }
+
         float width = 0;
         float height = 0;
 
@@ -91,4 +161,32 @@ public struct Game(int fieldSizeX, int fieldSizeY)
 
         return new(width, height);
     }
+
+    private static float GetDropIntervalSeconds(int level) => level switch
+    {
+        <= 0 => 48f / 60f,
+        1 => 43f / 60f,
+        2 => 38f / 60f,
+        3 => 33f / 60f,
+        4 => 28f / 60f,
+        5 => 23f / 60f,
+        6 => 18f / 60f,
+        7 => 13f / 60f,
+        8 => 8f / 60f,
+        9 => 6f / 60f,
+        >= 10 and <= 12 => 5f / 60f,
+        >= 13 and <= 15 => 4f / 60f,
+        >= 16 and <= 18 => 3f / 60f,
+        19 => 2f / 60f,
+        _ => 1f / 60f
+    };
+
+    private static int GetLineClearScore(int lines, int level) => lines switch
+    {
+        1 => 40 * (level + 1),
+        2 => 100 * (level + 1),
+        3 => 300 * (level + 1),
+        4 => 1200 * (level + 1),
+        _ => 0
+    };
 }
