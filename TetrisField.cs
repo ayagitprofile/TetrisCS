@@ -2,14 +2,16 @@ using System.Diagnostics;
 
 public struct TetrisField(int width, int height)
 {
-    private readonly Tile[] _tiles = new Tile[width * height];
-    private readonly int[] _destroyableRows = new int[height];
+    private TetrisTile[] _tiles = new TetrisTile[width * height];
+    private int[] _destroyableRows = new int[height];
 
-    public readonly int Width = width, Height = height;
+    public int Width = width, Height = height;
 
-    public readonly Tile this[int x, int y] { get => _tiles[y * Width + x]; set => _tiles[y * Width + x] = value; }
+    public TetrisTile this[int x, int y] { get => _tiles[y * Width + x]; set => _tiles[y * Width + x] = value; }
 
-    public readonly bool FindDestroyableRows(out ReadOnlySpan<int> destroyableRows)
+    public bool TileIsEmpty(int x, int y) => this[x, y] == TetrisTile.None;
+
+    public bool FindDestroyableRows(ReadOnlySpan<(int, int)> positionsToBeSkipped, out Span<int> destroyableRows)
     {
         int rowsFound = 0;
 
@@ -19,7 +21,12 @@ public struct TetrisField(int width, int height)
 
             for (var x = 0; x < Width; x++)
             {
-                if (this[x, y] == Tile.None)
+                if (positionsToBeSkipped.Contains((x, y)))
+                {
+                    continue;
+                }
+
+                if (this[x, y] == TetrisTile.None)
                 {
                     rowHasEmptyCells = true;
                     break;
@@ -42,7 +49,7 @@ public struct TetrisField(int width, int height)
 
         for (var x = 0; x < Width; x++)
         {
-            this[x, index] = Tile.None;
+            this[x, index] = TetrisTile.None;
         }
     }
 
@@ -55,12 +62,12 @@ public struct TetrisField(int width, int height)
                 var tile = this[x, y];
                 var tileBelow = this[x, y - 1];
 
-                if (tile == Tile.None || tileBelow != Tile.None)
+                if (tile == TetrisTile.None || tileBelow != TetrisTile.None)
                 {
                     continue;
                 }
 
-                this[x, y] = Tile.None;
+                this[x, y] = TetrisTile.None;
                 this[x, y - 1] = tile;
             }
         }

@@ -1,4 +1,4 @@
-public enum Tile
+public enum TetrisTile
 {
     None = 0,
     Cyan,

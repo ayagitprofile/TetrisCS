@@ -96,7 +96,7 @@ void main()
     const int BORDER_WIDTH = 12;
     const int PADDING = 10;
 
-    private readonly Shader _tileShader = Raylib.LoadShaderFromMemory(TileVSSource, TileFSSource);
+    private Shader _tileShader = Raylib.LoadShaderFromMemory(TileVSSource, TileFSSource);
     public static Rectangle CalculateFieldOuterRect(in TetrisField field) => CalculateFieldRect(field, PADDING);
 
     public TetrisFieldRenderer()
@@ -117,7 +117,7 @@ void main()
             for (var x = 0; x < field.Width; x++)
             {
                 var tile = field[x, y];
-                if (tile == Tile.None)
+                if (tile == TetrisTile.None)
                 {
                     continue;
                 }
@@ -131,17 +131,17 @@ void main()
         Raylib.EndShaderMode();
     }
 
-    private static Color GetTileColor(Tile tile)
+    private static Color GetTileColor(TetrisTile tile)
     {
         return tile switch
         {
-            Tile.Cyan => Color.FromHSV(180, 0.8f, 1.0f),
-            Tile.Yellow => Color.FromHSV(60, 0.8f, 1.0f),
-            Tile.Purple => Color.FromHSV(300, 0.8f, 1.0f),
-            Tile.Green => Color.FromHSV(120, 0.8f, 1.0f),
-            Tile.Red => Color.FromHSV(0, 0.8f, 1.0f),
-            Tile.Blue => Color.FromHSV(240, 0.8f, 1.0f),
-            Tile.Orange => Color.FromHSV(30, 0.8f, 1.0f),
+            TetrisTile.Cyan => Color.FromHSV(180, 0.8f, 1.0f),
+            TetrisTile.Yellow => Color.FromHSV(60, 0.8f, 1.0f),
+            TetrisTile.Purple => Color.FromHSV(300, 0.8f, 1.0f),
+            TetrisTile.Green => Color.FromHSV(120, 0.8f, 1.0f),
+            TetrisTile.Red => Color.FromHSV(0, 0.8f, 1.0f),
+            TetrisTile.Blue => Color.FromHSV(240, 0.8f, 1.0f),
+            TetrisTile.Orange => Color.FromHSV(30, 0.8f, 1.0f),
 
             _ => throw new ArgumentException($"Invalid tile"),
         };

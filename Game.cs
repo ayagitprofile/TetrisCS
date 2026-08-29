@@ -6,8 +6,9 @@ public struct Game
     const float TEXT_PADDING = 10f;
     const int FONT_SIZE = 25;
 
-    private readonly TetrisField _field;
+    private TetrisField _field;
     private TetrisFieldRenderer _fieldRenderer = new();
+    private PlayerShapeController _playerShapeController;
 
     private float _timeSinceStart = 0f;
 
@@ -20,17 +21,7 @@ public struct Game
     public Game(int fieldSizeX, int fieldSizeY)
     {
         _field = new(fieldSizeX, fieldSizeY);
-
-        _field[0, 0] = Tile.Cyan;
-        _field[1, 1] = Tile.Yellow;
-        _field[2, 2] = Tile.Orange;
-        _field[3, 3] = Tile.Red;
-        _field[4, 4] = Tile.Blue;
-        _field[5, 5] = Tile.Green;
-        _field[6, 6] = Tile.Purple;
-        _field[7, 7] = Tile.Red;
-        _field[8, 8] = Tile.Yellow;
-        _field[9, 9] = Tile.Blue;
+        _playerShapeController = new(ref _field);
     }
 
     /// <summary> Main game function for updating logic and UI </summary>
@@ -43,19 +34,37 @@ public struct Game
         _dropTimer += dt;
         _timeSinceStart += dt;
 
-        if (_dropTimer >= GetDropIntervalSeconds(_level))
+        if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A))
         {
-            _dropTimer = 0f;
-            _field.DropTiles();
+            _playerShapeController.MoveShape(ref _field, PlayerShapeController.MoveDirection.Left);
+        }
+        else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D))
+        {
+            _playerShapeController.MoveShape(ref _field, PlayerShapeController.MoveDirection.Right);
         }
 
-        if (_field.FindDestroyableRows(out var rowsToBeDestroyed))
+        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
         {
-            foreach (var index in rowsToBeDestroyed)
+            _playerShapeController.Rotate(ref _field);
+        }
+
+        if (_dropTimer >= GetDropIntervalSeconds(_level) * (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.S) ? 0.1f : 1f))
+        {
+            _dropTimer = 0f;
+
+            if (_playerShapeController.Drop(ref _field))
             {
-                _field.DestroyRow(index);
-                _level = CalculateLevel(++_linesDestroyed);
-                _score += GetLineClearScore(_linesDestroyed, _level);
+                _playerShapeController.SpawnNewShape(ref _field);
+            }
+
+            if (_field.FindDestroyableRows(_playerShapeController.CurrentlyControlledTiles, out var rowsToBeDestroyed))
+            {
+                foreach (var index in rowsToBeDestroyed)
+                {
+                    _field.DestroyRow(index);
+                    _level = CalculateLevel(++_linesDestroyed);
+                    _score += GetLineClearScore(_linesDestroyed, _level);
+                }
             }
         }
 
@@ -77,7 +86,7 @@ public struct Game
 
     private static int CalculateLevel(int lines) => lines / 10;
 
-    private readonly Rectangle DrawTimeText(Rectangle fieldRect)
+    private Rectangle DrawTimeText(Rectangle fieldRect)
     {
         var bottomRight = fieldRect.Position + fieldRect.Size + new Vector2(TEXT_PADDING, 0f);
 
@@ -92,7 +101,7 @@ public struct Game
         return new(bottomRight.X, bottomRight.Y - textSize.Y, textSize.X * 2f + TEXT_PADDING, textSize.Y);
     }
 
-    private readonly Rectangle DrawStatsText(Rectangle fieldRect)
+    private Rectangle DrawStatsText(Rectangle fieldRect)
     {
         var bottomLeft = fieldRect.Position + new Vector2(-TEXT_PADDING * 2f, fieldRect.Height);
 
@@ -103,7 +112,7 @@ public struct Game
         return AppendUIRects(score, level, lines);
     }
 
-    private readonly Rectangle DrawStatsTextElement(string text, Vector2 bottomLeft)
+    private Rectangle DrawStatsTextElement(string text, Vector2 bottomLeft)
     {
         var textSize = MeasureText(text, Raylib.GetFontDefault(), FONT_SIZE);
 
