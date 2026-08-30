@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <PackageReference Include="Raylib-cs" Version="8.0.0" />
+    <EmbeddedResource Include="Resources\Shaders\TileShader\frag.glsl" />
+    <EmbeddedResource Include="Resources\Shaders\TileShader\vert.glsl" />
   </ItemGroup>
 
 </Project>

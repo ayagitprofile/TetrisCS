@@ -1,102 +1,21 @@
 using System.Numerics;
+using System.Reflection;
 using Raylib_cs;
 
 public struct TetrisFieldRenderer
 {
-    const string FS =
-"""
-#version 330 core
-in vec2 fragTexCoord;
-in vec4 fragColor;
+    private const int BORDER_WIDTH = 12;
+    private const int PADDING = 10;
 
-out vec4 finalColor;
+    private const string TILE_FRAGMENT_SHADER_RESOURCE_NAME = "TetrisCS.Resources.Shaders.TileShader.frag.glsl";
+    private const string TILE_VERTEX_SHADER_RESOURCE_NAME = "TetrisCS.Resources.Shaders.TileShader.vert.glsl";
 
-void main()
-{
-    finalColor = fragColor;
-}
-""";
-
-    const string TileVSSource =
-    """
-#version 330 core
-
-in vec3 vertexPosition;
-in vec4 vertexColor;
-
-uniform mat4 mvp;
-
-out vec2 v_uv;
-out vec4 v_color;
-
-void main()
-{
-    gl_Position = mvp * vec4(vertexPosition, 1.0);
-
-    int corner = gl_VertexID % 4;
-
-    v_uv = vec2(
-        float(corner == 0 || corner == 1),
-        float(corner == 0 || corner == 3)
+    private Shader _tileShader = Raylib.LoadShaderFromMemory
+    (
+        Utils.GetEmbeddedFileString(TILE_VERTEX_SHADER_RESOURCE_NAME),
+        Utils.GetEmbeddedFileString(TILE_FRAGMENT_SHADER_RESOURCE_NAME)
     );
 
-    v_color = vertexColor;
-}
-""";
-
-    const string TileFSSource =
-    """
-#version 330 core
-
-in vec2 v_uv;
-in vec4 v_color;
-
-out vec4 outColor;
-
-float Rect(vec2 uv, vec2 center, vec2 size)
-{
-    vec2 halfSize = size * 0.5;
-    vec2 min = center - halfSize;
-    vec2 max = center + halfSize;
-
-    return float(
-        uv.x < max.x && uv.x > min.x &&
-        uv.y < max.y && uv.y > min.y
-    );
-}
-
-void main()
-{
-    vec2 uv = vec2(1 - v_uv.x, v_uv.y);
-    vec4 color = v_color;
-
-    float rect = Rect(uv, vec2(0.5), vec2(0.8));
-    float shine = Rect(uv, vec2(0.1, 0.9), vec2(0.1));
-    float border = Rect(uv, vec2(0.5), vec2(0.98));
-
-    vec3 color1 = mix(
-        color * pow(uv.x * (1.0 - uv.y), 0.4),
-        color * pow((1.0 - uv.x) * uv.y, 0.2),
-        1.0 - rect
-    ).xyz;
-
-    vec3 color2 = mix(
-        color1,
-        mix(color.xyz, vec3(1.0), 0.65),
-        shine
-    );
-
-    outColor = vec4(
-        mix(color2, color.xyz * 0.2, 1.0 - border).xyz,
-        1.0
-    );
-}
-""";
-
-    const int BORDER_WIDTH = 12;
-    const int PADDING = 10;
-
-    private Shader _tileShader = Raylib.LoadShaderFromMemory(TileVSSource, TileFSSource);
     public static Rectangle CalculateFieldOuterRect(in TetrisField field) => CalculateFieldRect(field, PADDING);
 
     public TetrisFieldRenderer()
@@ -175,11 +94,20 @@ void main()
             return;
         }
 
+        Raylib.BeginShaderMode(_tileShader);
+
         foreach (var (x, y) in shapeTilePositions)
         {
             var position = GetTileRenderPosition(innerRect, tileSize, x, y - offset + 1);
-            Raylib.DrawRectanglePro(new(position, tileSize), 0f.ToVector2(), 0f, Color.Red);
+            Raylib.DrawRectanglePro
+            (
+                new(position, tileSize),
+                0f.ToVector2(), 0f,
+                Color.Lerp(GetTileColor(field[x, y]), Color.RayWhite, 0.55f).WithAlpha(0.5f)
+            );
         }
+
+        Raylib.EndShaderMode();
     }
 
     private static Color GetTileColor(TetrisTile tile)
@@ -228,7 +156,7 @@ void main()
         (
             fieldRect.Position.X.RoundToInt(), fieldRect.Position.Y.RoundToInt(),
             fieldRect.Width.RoundToInt(), fieldRect.Height.RoundToInt(),
-            Color.FromHSV(250f, 0.88f, 0.47f), Color.Black
+            Color.FromHSV(250f, 0.88f, 0.47f), Color.FromHSV(230f, 0.5f, 0.15f)
         );
 
         var tileSize = new Vector2(fieldRect.Width / field.Width, fieldRect.Height / field.Height);
