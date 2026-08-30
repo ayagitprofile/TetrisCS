@@ -65,6 +65,8 @@ public struct Game
                     _level = CalculateLevel(++_linesDestroyed);
                     _score += GetLineClearScore(_linesDestroyed, _level);
                 }
+
+                _field.DropRows(_playerShapeController.CurrentlyControlledTiles);
             }
         }
 

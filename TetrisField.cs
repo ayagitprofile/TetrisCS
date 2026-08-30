@@ -64,23 +64,61 @@ public struct TetrisField(int width, int height)
         }
     }
 
-    public void DropTiles()
+    public void DropRows(ReadOnlySpan<(int, int)> playerControlledTiles)
     {
-        for (var y = 1; y < Height; y++)
+        DropRowsRecursive(playerControlledTiles, 1);
+        return;
+    }
+
+    private void DropRowsRecursive(ReadOnlySpan<(int, int)> playerControlledTiles, int currentRow)
+    {
+        if (currentRow >= Height)
         {
+            return;
+        }
+
+        if (IsRowEmpty(currentRow - 1))
+        {
+            var offset = CountEmptyRowsBelow(currentRow);
+
             for (var x = 0; x < Width; x++)
             {
-                var tile = this[x, y];
-                var tileBelow = this[x, y - 1];
-
-                if (tile == TetrisTile.None || tileBelow != TetrisTile.None)
+                if (playerControlledTiles.Contains((x, currentRow)))
                 {
                     continue;
                 }
-
-                this[x, y] = TetrisTile.None;
-                this[x, y - 1] = tile;
+                this[x, currentRow - offset] = this[x, currentRow];
+                this[x, currentRow] = TetrisTile.None;
             }
         }
+
+        DropRowsRecursive(playerControlledTiles, currentRow + 1);
+    }
+
+    private int CountEmptyRowsBelow(int currentRow)
+    {
+        var count = 0;
+        for (var y = currentRow - 1; y >= 0; y--, count++)
+        {
+            if (!IsRowEmpty(y))
+            {
+                break;
+            }
+        }
+
+        return count;
+    }
+
+    private bool IsRowEmpty(int y)
+    {
+        for (var x = 0; x < Width; x++)
+        {
+            if (this[x, y] != TetrisTile.None)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
