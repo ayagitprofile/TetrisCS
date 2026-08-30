@@ -84,7 +84,7 @@ struct CurrentControlledShape
         ShapeType = shape;
         ShapeDefinition = new(shape);
 
-        _fieldSpaceTilePositions = new (int, int)[ShapeDefinition.GetNumberOfTiles()];
+        _fieldSpaceTilePositions = new (int, int)[TetrisShapeData.TilesPerShape];
 
         _bottomLeft = ((field.Width - 4) / 2, field.Height - 1 - TetrisShapeData.ShapeDefinition.MATRIX_SIZE);
 
@@ -92,7 +92,6 @@ struct CurrentControlledShape
     }
 
     public int Rotation => _rotation;
-    public int NumberOfTiles => ShapeDefinition.GetNumberOfTiles();
 
     private void PlaceShapeTiles(ref TetrisField field, int rotationIndex)
     {
@@ -231,6 +230,18 @@ struct CurrentControlledShape
 
         if (canRotate)
         {
+            if (ShapeType == TetrisShapeData.TetrisShape.T)
+            {
+                if (nextRotation == 2)
+                {
+                    _bottomLeft = (_bottomLeft.Item1 + 1, _bottomLeft.Item2);
+                }
+
+                if (nextRotation == 0)
+                {
+                    _bottomLeft = (_bottomLeft.Item1 - 1, _bottomLeft.Item2);
+                }
+            }
             PlaceShapeTiles(ref field, nextRotation);
             _rotation = nextRotation;
         }

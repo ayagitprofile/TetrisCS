@@ -68,11 +68,11 @@ public struct Game
             }
         }
 
-        _fieldRenderer.Render(in _field);
-
         var fieldRect = TetrisFieldRenderer.CalculateFieldOuterRect(in _field);
 
-        _fieldRenderer.Render(_field);
+        _fieldRenderer.RenderFieldBackGround(_field);
+        _fieldRenderer.RenderShapeDropPreview(_field, _playerShapeController.CurrentlyControlledTiles);
+        _fieldRenderer.RenderFieldTiles(_field);
 
         var uiRect = AppendUIRects
         (

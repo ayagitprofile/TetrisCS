@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Numerics;
 
 public static class TetrisShapeData
 {
@@ -27,6 +26,8 @@ public static class TetrisShapeData
         new ShapeDefinition(TetrisShape.L),
     ];
 
+    public const int TilesPerShape = 4;
+
     public struct ShapeDefinition
     {
         public const int MATRIX_SIZE = 4;
@@ -52,8 +53,6 @@ public static class TetrisShapeData
             _rotation2 = RotateClockwise(_rotation1);
             _rotation3 = RotateClockwise(_rotation2);
         }
-
-        public int GetNumberOfTiles() => BitOperations.PopCount(_rotation0);
 
         public bool this[int x, int y, int rotationIndex]
         {

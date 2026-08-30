@@ -103,12 +103,16 @@ void main()
     {
     }
 
-    public void Render(in TetrisField field)
+    public void RenderFieldBackGround(in TetrisField field)
+    {
+        var innerRect = CalculateFieldRect(field, PADDING + BORDER_WIDTH);
+        RenderBG(CalculateFieldRect(field, PADDING), innerRect, field);
+    }
+
+    public void RenderFieldTiles(in TetrisField field)
     {
         var innerRect = CalculateFieldRect(field, PADDING + BORDER_WIDTH);
         var tileSize = new Vector2(innerRect.Width / field.Width, innerRect.Height / field.Height);
-
-        RenderBG(CalculateFieldRect(field, PADDING), innerRect, field);
 
         Raylib.BeginShaderMode(_tileShader);
 
@@ -122,13 +126,60 @@ void main()
                     continue;
                 }
 
-                var position = innerRect.Position + new Vector2(tileSize.X * x, innerRect.Height - tileSize.Y * (y + 1));
+                var position = GetTileRenderPosition(innerRect, tileSize, x, y);
 
                 Raylib.DrawRectanglePro(new(position, tileSize), 0.0f.ToVector2(), 0f, GetTileColor(tile));
             }
         }
 
         Raylib.EndShaderMode();
+    }
+
+    private static Vector2 GetTileRenderPosition(Rectangle innerRect, Vector2 tileSize, int x, int y)
+        => innerRect.Position + new Vector2(tileSize.X * x, innerRect.Height - tileSize.Y * (y + 1));
+
+    private static int GetShapePreviewOffsetRecursive(in TetrisField field, ReadOnlySpan<(int, int)> shapeTilePositions, int offset)
+    {
+        foreach (var (x, y) in shapeTilePositions)
+        {
+            var (nx, ny) = (x, y - offset);
+
+            if (ny < 0)
+            {
+                return offset;
+            }
+
+            if (shapeTilePositions.Contains((nx, ny)))
+            {
+                continue;
+            }
+
+            if (!field.TileIsEmpty(nx, ny))
+            {
+                return offset;
+            }
+        }
+
+        return GetShapePreviewOffsetRecursive(field, shapeTilePositions, offset + 1);
+    }
+
+    public void RenderShapeDropPreview(in TetrisField field, ReadOnlySpan<(int, int)> shapeTilePositions)
+    {
+        var innerRect = CalculateFieldRect(field, PADDING + BORDER_WIDTH);
+        var tileSize = new Vector2(innerRect.Width / field.Width, innerRect.Height / field.Height);
+
+        var offset = GetShapePreviewOffsetRecursive(field, shapeTilePositions, 0);
+
+        if (offset <= 0)
+        {
+            return;
+        }
+
+        foreach (var (x, y) in shapeTilePositions)
+        {
+            var position = GetTileRenderPosition(innerRect, tileSize, x, y - offset + 1);
+            Raylib.DrawRectanglePro(new(position, tileSize), 0f.ToVector2(), 0f, Color.Red);
+        }
     }
 
     private static Color GetTileColor(TetrisTile tile)

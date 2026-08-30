@@ -1,7 +1,7 @@
 ﻿using Raylib_cs;
 
-Raylib.SetConfigFlags(ConfigFlags.ResizableWindow);
-Raylib.InitWindow(1280, 720, "Tetris");
+Raylib.SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.VSyncHint | ConfigFlags.Msaa4xHint);
+Raylib.InitWindow(360, 720, "Tetris");
 
 var game = new Game(10, 20);
 
