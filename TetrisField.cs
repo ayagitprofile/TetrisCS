@@ -11,6 +11,14 @@ public struct TetrisField(int width, int height)
 
     public bool TileIsEmpty(int x, int y) => this[x, y] == TetrisTile.None;
 
+    public void Clear()
+    {
+        for (var i = 0; i < _tiles.Length; i++)
+        {
+            _tiles[i] = TetrisTile.None;
+        }
+    }
+
     public bool FindDestroyableRows(ReadOnlySpan<(int, int)> positionsToBeSkipped, out ReadOnlySpan<int> destroyableRows)
     {
         int rowsFound = 0;

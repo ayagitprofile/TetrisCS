@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 
 public static class TetrisShapeData
@@ -12,6 +13,19 @@ public static class TetrisShapeData
         J,
         L,
     }
+
+    public static TetrisTile GetTileTypeFromShapeType(TetrisShape shape) => shape switch
+    {
+        TetrisShape.I => TetrisTile.Cyan,
+        TetrisShape.O => TetrisTile.Yellow,
+        TetrisShape.T => TetrisTile.Purple,
+        TetrisShape.S => TetrisTile.Red,
+        TetrisShape.Z => TetrisTile.Green,
+        TetrisShape.J => TetrisTile.Blue,
+        TetrisShape.L => TetrisTile.Orange,
+        _ => throw new InvalidEnumArgumentException()
+    };
+
 
     public static ShapeDefinition GetShapeDefinition(TetrisShape shape) => _shapeDefinitions[(int)shape];
 
@@ -34,6 +48,9 @@ public static class TetrisShapeData
         public const int MATRIX_MAX_INDEX = MATRIX_SIZE - 1;
 
         private ushort _rotation0, _rotation1, _rotation2, _rotation3;
+
+        public readonly int Width => MATRIX_SIZE;
+        public readonly int Height => MATRIX_SIZE;
 
         public ShapeDefinition(TetrisShape shape)
         {

@@ -34,5 +34,24 @@ public static class Utils
         return reader.ReadToEnd();
     }
 
+    public static Rectangle ShrinkWithAspect(this Rectangle rect, float amount, float aspectRatio)
+    {
+        float width = rect.Width - amount * 2f;
+        float height = width / aspectRatio;
+
+        if (height > rect.Height - amount * 2f)
+        {
+            height = rect.Height - amount * 2f;
+            width = height * aspectRatio;
+        }
+
+        return new Rectangle(
+            rect.X + (rect.Width - width) / 2f,
+            rect.Y + (rect.Height - height) / 2f,
+            width,
+            height
+        );
+    }
+
     public static T Max<T>(this T value, T other) where T : IComparable, INumber<T> => value < other ? other : value;
 }

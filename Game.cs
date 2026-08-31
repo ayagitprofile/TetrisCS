@@ -112,11 +112,20 @@ public ref struct Game
         _fieldRenderer.RenderShapeDropPreview(_field, _playerShapeController.CurrentlyControlledTiles);
         _fieldRenderer.RenderFieldTiles(_field, _rowsThatAreBeingDestroyed, _timeSinceLastStateChange / ROW_DESTRUCTION_ANIMATION_TIME);
 
+        var previewRect = new Rectangle(fieldRect.Position + new Vector2(fieldRect.Width, 0f), fieldRect.Size / 2f);
+
+        _fieldRenderer.RenderPreviewField
+        (
+            previewRect,
+            [_playerShapeController.PeekShape(0), _playerShapeController.PeekShape(1), _playerShapeController.PeekShape(2)]
+        );
+
         var uiRect = AppendUIRects
         (
             fieldRect,
             DrawTimeText(fieldRect),
-            DrawStatsText(fieldRect)
+            DrawStatsText(fieldRect),
+            previewRect
         );
 
         return uiRect;

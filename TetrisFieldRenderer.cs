@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Numerics;
 using Raylib_cs;
 
@@ -12,6 +11,8 @@ public struct TetrisFieldRenderer
 
     private const string TILE_SHADER_DIR = "Resources\\Shaders\\TileShader\\";
     private const string TILE_DESTRUCTION_SHADER_DIR = "Resources\\Shaders\\TileDestructionShader\\";
+
+    private TetrisField _previewField = new(1 * 5, 2 * 5);
 
     private Shader _tileShader = Raylib.LoadShaderFromMemory
     (
@@ -37,9 +38,44 @@ public struct TetrisFieldRenderer
         RenderBG(CalculateFieldRect(field, PADDING), innerRect, field);
     }
 
-    public void RenderFieldTiles(in TetrisField field, ReadOnlySpan<int> rowsThatAreBeingDestroyed, float animationProgress)
+    public void RenderPreviewField(Rectangle rect, ReadOnlySpan<TetrisShapeData.TetrisShape> shapes)
     {
-        var innerRect = CalculateFieldRect(field, PADDING + BORDER_WIDTH);
+        Raylib.DrawRectanglePro(rect, 0f.ToVector2(), 0f, Color.Black.WithAlpha(0.2f));
+        var innerRect = rect.ShrinkWithAspect(25f, _previewField.Width.AsFloat() / _previewField.Height.AsFloat());
+
+        _previewField.Clear();
+
+        var (startX, startY) = (0, 0);
+
+        for (var i = shapes.Length - 1; i >= 0; i--)
+        {
+            var shape = shapes[i];
+
+            var def = TetrisShapeData.GetShapeDefinition(shape);
+
+            for (int y = 0; y < TetrisShapeData.ShapeDefinition.MATRIX_SIZE; y++)
+            {
+                for (var x = 0; x < TetrisShapeData.ShapeDefinition.MATRIX_SIZE; x++)
+                {
+                    if (!def[x, y, 0])
+                    {
+                        continue;
+                    }
+
+                    var (fieldSpacePosX, fieldSpacePosY) = (startX + x, startY + y);
+
+                    _previewField[fieldSpacePosX, fieldSpacePosY] = TetrisShapeData.GetTileTypeFromShapeType(shape);
+                }
+            }
+
+            startY += 3;
+        }
+
+        RenderFieldTilesInternal(_previewField, innerRect, [], 0f);
+    }
+
+    private void RenderFieldTilesInternal(in TetrisField field, Rectangle innerRect, ReadOnlySpan<int> rowsThatAreBeingDestroyed, float animationProgress)
+    {
         var tileSize = new Vector2(innerRect.Width / field.Width, innerRect.Height / field.Height);
 
         {
@@ -98,6 +134,12 @@ public struct TetrisFieldRenderer
 
             Raylib.EndShaderMode();
         }
+    }
+
+    public void RenderFieldTiles(in TetrisField field, ReadOnlySpan<int> rowsThatAreBeingDestroyed, float animationProgress)
+    {
+        var innerRect = CalculateFieldRect(field, PADDING + BORDER_WIDTH);
+        RenderFieldTilesInternal(field, innerRect, rowsThatAreBeingDestroyed, animationProgress);
     }
 
     private static Vector2 GetTileRenderPosition(Rectangle innerRect, Vector2 tileSize, int x, int y)

@@ -28,8 +28,10 @@ public struct PlayerShapeController
             ]
         );
 
-        _currentControlledShape = new(_randomBucket.GetNextValue(), ref field);
+        _currentControlledShape = new(_randomBucket.Pop(), ref field);
     }
+
+    public TetrisShapeData.TetrisShape PeekShape(int offset) => _randomBucket.Peek(offset);
 
     /// <returns> True if current shape can no longer be dropped </returns>
     public bool Drop(ref TetrisField field)
@@ -47,7 +49,7 @@ public struct PlayerShapeController
     public void SpawnNewShape(ref TetrisField field)
     {
         Debug.Assert(_currentControlledShape.CheckIfShapeCanBeDropped(in field) == false, "Trying to spawn a new shape while one already exists");
-        _currentControlledShape = new(_randomBucket.GetNextValue(), ref field);
+        _currentControlledShape = new(_randomBucket.Pop(), ref field);
     }
 
     public void MoveShape(ref TetrisField field, MoveDirection direction)
@@ -110,7 +112,7 @@ struct CurrentControlledShape
 
                 _fieldSpaceTilePositions[count++] = (fieldSpacePosX, fieldSpacePosY);
 
-                field[fieldSpacePosX, fieldSpacePosY] = GetTileTypeFromShapeType(ShapeType);
+                field[fieldSpacePosX, fieldSpacePosY] = TetrisShapeData.GetTileTypeFromShapeType(ShapeType);
             }
         }
     }
@@ -160,7 +162,7 @@ struct CurrentControlledShape
     {
         foreach (var (x, y) in _fieldSpaceTilePositions)
         {
-            field[x, y] = GetTileTypeFromShapeType(ShapeType);
+            field[x, y] = TetrisShapeData.GetTileTypeFromShapeType(ShapeType);
         }
     }
 
@@ -178,7 +180,7 @@ struct CurrentControlledShape
         for (var i = 0; i < positions.Length; i++)
         {
             var (x, y) = positions[i];
-            field[x, y] = GetTileTypeFromShapeType(ShapeType);
+            field[x, y] = TetrisShapeData.GetTileTypeFromShapeType(ShapeType);
         }
 
         _bottomLeft = (_bottomLeft.Item1, _bottomLeft.Item2 - 1);
@@ -250,16 +252,4 @@ struct CurrentControlledShape
             SetTiles(ref field);
         }
     }
-
-    private static TetrisTile GetTileTypeFromShapeType(TetrisShapeData.TetrisShape shape) => shape switch
-    {
-        TetrisShapeData.TetrisShape.I => TetrisTile.Cyan,
-        TetrisShapeData.TetrisShape.O => TetrisTile.Yellow,
-        TetrisShapeData.TetrisShape.T => TetrisTile.Purple,
-        TetrisShapeData.TetrisShape.S => TetrisTile.Red,
-        TetrisShapeData.TetrisShape.Z => TetrisTile.Green,
-        TetrisShapeData.TetrisShape.J => TetrisTile.Blue,
-        TetrisShapeData.TetrisShape.L => TetrisTile.Orange,
-        _ => throw new InvalidEnumArgumentException()
-    };
 }
