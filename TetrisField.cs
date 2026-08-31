@@ -11,7 +11,7 @@ public struct TetrisField(int width, int height)
 
     public bool TileIsEmpty(int x, int y) => this[x, y] == TetrisTile.None;
 
-    public bool FindDestroyableRows(ReadOnlySpan<(int, int)> positionsToBeSkipped, out Span<int> destroyableRows)
+    public bool FindDestroyableRows(ReadOnlySpan<(int, int)> positionsToBeSkipped, out ReadOnlySpan<int> destroyableRows)
     {
         int rowsFound = 0;
 

@@ -5,12 +5,15 @@
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Raylib-cs" Version="8.0.0" />
-    <EmbeddedResource Include="Resources\Shaders\TileShader\frag.glsl" />
-    <EmbeddedResource Include="Resources\Shaders\TileShader\vert.glsl" />
+    <EmbeddedResource
+      Include="Resources\**\*"
+      LogicalName="Resources\%(RecursiveDir)%(Filename)%(Extension)"
+    />
   </ItemGroup>
 
 </Project>

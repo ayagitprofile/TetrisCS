@@ -1,16 +1,28 @@
 using System.Numerics;
 using Raylib_cs;
 
-public struct Game
+enum GameState
+{
+    Playing,
+    RowDestruction,
+}
+
+public ref struct Game
 {
     const float TEXT_PADDING = 10f;
     const int FONT_SIZE = 25;
+    const float ROW_DESTRUCTION_ANIMATION_TIME = 0.5f;
 
     private TetrisField _field;
     private TetrisFieldRenderer _fieldRenderer = new();
     private PlayerShapeController _playerShapeController;
 
+    private GameState _state = GameState.Playing;
+
+    private ReadOnlySpan<int> _rowsThatAreBeingDestroyed = default;
+
     private float _timeSinceStart = 0f;
+    private float _timeSinceLastStateChange = 0f;
 
     private float _dropTimer = 0f;
 
@@ -28,53 +40,73 @@ public struct Game
     /// <returns> Combined size of all ui </returns>
     public Rectangle Update()
     {
-        _level = CalculateLevel(_linesDestroyed);
-
         var dt = Raylib.GetFrameTime();
-        _dropTimer += dt;
         _timeSinceStart += dt;
+        _timeSinceLastStateChange += dt;
 
-        if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A))
+        switch (_state)
         {
-            _playerShapeController.MoveShape(ref _field, PlayerShapeController.MoveDirection.Left);
-        }
-        else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D))
-        {
-            _playerShapeController.MoveShape(ref _field, PlayerShapeController.MoveDirection.Right);
-        }
-
-        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
-        {
-            _playerShapeController.Rotate(ref _field);
-        }
-
-        if (_dropTimer >= GetDropIntervalSeconds(_level) * (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.S) ? 0.1f : 1f))
-        {
-            _dropTimer = 0f;
-
-            if (_playerShapeController.Drop(ref _field))
-            {
-                _playerShapeController.SpawnNewShape(ref _field);
-            }
-
-            if (_field.FindDestroyableRows(_playerShapeController.CurrentlyControlledTiles, out var rowsToBeDestroyed))
-            {
-                foreach (var index in rowsToBeDestroyed)
+            case GameState.Playing:
                 {
-                    _field.DestroyRow(index);
-                    _level = CalculateLevel(++_linesDestroyed);
-                    _score += GetLineClearScore(_linesDestroyed, _level);
-                }
+                    _level = CalculateLevel(_linesDestroyed);
+                    _dropTimer += dt;
 
-                _field.DropRows(_playerShapeController.CurrentlyControlledTiles);
-            }
+                    if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A))
+                    {
+                        _playerShapeController.MoveShape(ref _field, PlayerShapeController.MoveDirection.Left);
+                    }
+                    else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D))
+                    {
+                        _playerShapeController.MoveShape(ref _field, PlayerShapeController.MoveDirection.Right);
+                    }
+
+                    if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
+                    {
+                        _playerShapeController.Rotate(ref _field);
+                    }
+
+                    if (_dropTimer >= GetDropIntervalSeconds(_level) * (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.S) ? 0.1f : 1f))
+                    {
+                        _dropTimer = 0f;
+
+                        if (_playerShapeController.Drop(ref _field))
+                        {
+                            _playerShapeController.SpawnNewShape(ref _field);
+                        }
+
+                        if (_field.FindDestroyableRows(_playerShapeController.CurrentlyControlledTiles, out var rowsToBeDestroyed))
+                        {
+                            _rowsThatAreBeingDestroyed = rowsToBeDestroyed;
+                            ChangeState(GameState.RowDestruction);
+                        }
+                    }
+                }
+                break;
+
+            case GameState.RowDestruction:
+                {
+                    if (_timeSinceLastStateChange >= ROW_DESTRUCTION_ANIMATION_TIME)
+                    {
+                        foreach (var index in _rowsThatAreBeingDestroyed)
+                        {
+                            _field.DestroyRow(index);
+                            _level = CalculateLevel(++_linesDestroyed);
+                            _score += GetLineClearScore(_linesDestroyed, _level);
+                        }
+
+                        _field.DropRows(_playerShapeController.CurrentlyControlledTiles);
+                        _rowsThatAreBeingDestroyed = [];
+                        ChangeState(GameState.Playing);
+                    }
+                }
+                break;
         }
 
         var fieldRect = TetrisFieldRenderer.CalculateFieldOuterRect(in _field);
 
         _fieldRenderer.RenderFieldBackGround(_field);
         _fieldRenderer.RenderShapeDropPreview(_field, _playerShapeController.CurrentlyControlledTiles);
-        _fieldRenderer.RenderFieldTiles(_field);
+        _fieldRenderer.RenderFieldTiles(_field, _rowsThatAreBeingDestroyed, _timeSinceLastStateChange / ROW_DESTRUCTION_ANIMATION_TIME);
 
         var uiRect = AppendUIRects
         (
@@ -87,6 +119,12 @@ public struct Game
     }
 
     private static int CalculateLevel(int lines) => lines / 10;
+
+    private void ChangeState(GameState nextState)
+    {
+        _timeSinceLastStateChange = 0f;
+        _state = nextState;
+    }
 
     private Rectangle DrawTimeText(Rectangle fieldRect)
     {

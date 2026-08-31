@@ -1,5 +1,5 @@
+using System.Diagnostics;
 using System.Numerics;
-using System.Reflection;
 using Raylib_cs;
 
 public struct TetrisFieldRenderer
@@ -7,13 +7,22 @@ public struct TetrisFieldRenderer
     private const int BORDER_WIDTH = 12;
     private const int PADDING = 10;
 
-    private const string TILE_FRAGMENT_SHADER_RESOURCE_NAME = "TetrisCS.Resources.Shaders.TileShader.frag.glsl";
-    private const string TILE_VERTEX_SHADER_RESOURCE_NAME = "TetrisCS.Resources.Shaders.TileShader.vert.glsl";
+    private const string VERTEX_SHADER_FILENAME = "vert.glsl";
+    private const string FRAG_SHADER_FILENAME = "frag.glsl";
+
+    private const string TILE_SHADER_DIR = "Resources\\Shaders\\TileShader\\";
+    private const string TILE_DESTRUCTION_SHADER_DIR = "Resources\\Shaders\\TileDestructionShader\\";
 
     private Shader _tileShader = Raylib.LoadShaderFromMemory
     (
-        Utils.GetEmbeddedFileString(TILE_VERTEX_SHADER_RESOURCE_NAME),
-        Utils.GetEmbeddedFileString(TILE_FRAGMENT_SHADER_RESOURCE_NAME)
+        Utils.GetEmbeddedFileString(TILE_SHADER_DIR + VERTEX_SHADER_FILENAME),
+        Utils.GetEmbeddedFileString(TILE_SHADER_DIR + FRAG_SHADER_FILENAME)
+    );
+
+    private Shader _tileDestructionShader = Raylib.LoadShaderFromMemory
+    (
+        Utils.GetEmbeddedFileString(TILE_DESTRUCTION_SHADER_DIR + VERTEX_SHADER_FILENAME),
+        Utils.GetEmbeddedFileString(TILE_DESTRUCTION_SHADER_DIR + FRAG_SHADER_FILENAME)
     );
 
     public static Rectangle CalculateFieldOuterRect(in TetrisField field) => CalculateFieldRect(field, PADDING);
@@ -28,30 +37,67 @@ public struct TetrisFieldRenderer
         RenderBG(CalculateFieldRect(field, PADDING), innerRect, field);
     }
 
-    public void RenderFieldTiles(in TetrisField field)
+    public void RenderFieldTiles(in TetrisField field, ReadOnlySpan<int> rowsThatAreBeingDestroyed, float animationProgress)
     {
         var innerRect = CalculateFieldRect(field, PADDING + BORDER_WIDTH);
         var tileSize = new Vector2(innerRect.Width / field.Width, innerRect.Height / field.Height);
 
-        Raylib.BeginShaderMode(_tileShader);
-
-        for (var y = 0; y < field.Height; y++)
         {
-            for (var x = 0; x < field.Width; x++)
+            Raylib.BeginShaderMode(_tileShader);
+
+            for (var y = 0; y < field.Height; y++)
             {
-                var tile = field[x, y];
-                if (tile == TetrisTile.None)
+                if (rowsThatAreBeingDestroyed.Contains(y))
                 {
                     continue;
                 }
 
-                var position = GetTileRenderPosition(innerRect, tileSize, x, y);
+                for (var x = 0; x < field.Width; x++)
+                {
+                    var tile = field[x, y];
+                    if (tile == TetrisTile.None)
+                    {
+                        continue;
+                    }
 
-                Raylib.DrawRectanglePro(new(position, tileSize), 0.0f.ToVector2(), 0f, GetTileColor(tile));
+                    var position = GetTileRenderPosition(innerRect, tileSize, x, y);
+
+                    Raylib.DrawRectanglePro(new(position, tileSize), 0.0f.ToVector2(), 0f, GetTileColor(tile));
+                }
             }
+
+            Raylib.EndShaderMode();
         }
 
-        Raylib.EndShaderMode();
+        {
+            if (rowsThatAreBeingDestroyed.Length == 0)
+            {
+                return;
+            }
+
+            var timeUniformLocation = Raylib.GetShaderLocation(_tileDestructionShader, "u_time");
+
+            Raylib.BeginShaderMode(_tileDestructionShader);
+
+            Raylib.SetShaderValue(_tileDestructionShader, timeUniformLocation, (float)Raylib.GetTime(), ShaderUniformDataType.Float);
+
+            for (var y = 0; y < rowsThatAreBeingDestroyed.Length; y++)
+            {
+                for (var x = 0; x < field.Width; x++)
+                {
+                    var position = GetTileRenderPosition(innerRect, tileSize, x, y);
+
+                    Raylib.DrawRectanglePro
+                    (
+                        new(position, tileSize),
+                        0f.ToVector2(), 0f,
+                        GetTileColor(field[x, y]).WithAlpha((1f - animationProgress).Max(0.75f))
+                    );
+                }
+            }
+
+            Raylib.EndShaderMode();
+        }
     }
 
     private static Vector2 GetTileRenderPosition(Rectangle innerRect, Vector2 tileSize, int x, int y)
@@ -94,20 +140,18 @@ public struct TetrisFieldRenderer
             return;
         }
 
-        Raylib.BeginShaderMode(_tileShader);
-
         foreach (var (x, y) in shapeTilePositions)
         {
-            var position = GetTileRenderPosition(innerRect, tileSize, x, y - offset + 1);
-            Raylib.DrawRectanglePro
-            (
-                new(position, tileSize),
-                0f.ToVector2(), 0f,
-                Color.Lerp(GetTileColor(field[x, y]), Color.RayWhite, 0.55f).WithAlpha(0.5f)
-            );
-        }
+            const float TILE_SCALE = 0.9f;
 
-        Raylib.EndShaderMode();
+            var position = GetTileRenderPosition(innerRect, tileSize, x, y - offset + 1);
+
+            var color = Color.Lerp(GetTileColor(field[x, y]), Color.RayWhite, 0f);
+
+            var rect = new Rectangle(position + (tileSize * ((1f - TILE_SCALE) / 2f)), tileSize * TILE_SCALE);
+
+            Raylib.DrawRectangleRoundedLinesEx(rect, 0.2f, 16, 2f, color);
+        }
     }
 
     private static Color GetTileColor(TetrisTile tile)
@@ -156,7 +200,7 @@ public struct TetrisFieldRenderer
         (
             fieldRect.Position.X.RoundToInt(), fieldRect.Position.Y.RoundToInt(),
             fieldRect.Width.RoundToInt(), fieldRect.Height.RoundToInt(),
-            Color.FromHSV(250f, 0.88f, 0.47f), Color.FromHSV(230f, 0.5f, 0.15f)
+            Color.FromHSV(250f, 0.88f, 0.3f), Color.FromHSV(230f, 0.5f, 0.15f)
         );
 
         var tileSize = new Vector2(fieldRect.Width / field.Width, fieldRect.Height / field.Height);
