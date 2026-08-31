@@ -36,6 +36,7 @@ public ref struct Game
     private int _linesDestroyed = 0;
     private int _level = 0;
     private int _score = 0;
+    private bool _drawHelp = false;
 
     public Game(int fieldSizeX, int fieldSizeY)
     {
@@ -49,6 +50,10 @@ public ref struct Game
         if (Raylib.IsKeyPressed(KeyboardKey.R) || Raylib.IsKeyPressed(KeyboardKey.F5))
         {
             Reset(_field.Width, _field.Height);
+        }
+        if (Raylib.IsKeyPressed(KeyboardKey.F1))
+        {
+            _drawHelp = !_drawHelp;
         }
 
         var dt = Raylib.GetFrameTime();
@@ -161,10 +166,36 @@ public ref struct Game
             previewRect with { Width = previewRect.Width + 20f }
         );
 
+        DrawControlsGuide(fieldRect);
+
         return uiRect;
     }
 
     private static int CalculateLevel(int lines) => lines / 10;
+
+    private void DrawControlsGuide(Rectangle fieldRect)
+    {
+        var y = fieldRect.Position.Y;
+
+        var font = Raylib.GetFontDefault();
+
+        const int HELP_FONT_SIZE = 20;
+        const float SPACING = 2f;
+
+        {
+            const string TEXT = "Help\nF1\n\nStrafe left\nA or LEFT\n\nStrafe right\nD or RIGHT\n\nRotate\nW or UP\n\nDrop\nS or DOWN\n\nReset\nR or F5\n\nPause\nSpace\n\nExit\nEscape";
+
+            var text = _drawHelp ? TEXT : "Help\nF1";
+
+            var textSize = Raylib.MeasureTextEx(font, text, HELP_FONT_SIZE, SPACING);
+
+            var pos = new Vector2(fieldRect.X - textSize.X - TEXT_PADDING, y);
+
+            y += textSize.Y;
+
+            Raylib.DrawTextEx(font, text, pos, HELP_FONT_SIZE, SPACING, Color.RayWhite);
+        }
+    }
 
     private void Reset(int fieldSizeX, int fieldSizeY)
     {
