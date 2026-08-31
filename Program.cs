@@ -5,6 +5,8 @@ Raylib.InitWindow(360, 720, "Tetris");
 
 var game = new Game(10, 20);
 
+Raylib.SetTargetFPS(60);
+
 while (!Raylib.WindowShouldClose())
 {
 
