@@ -5,6 +5,7 @@ enum GameState
 {
     Playing,
     RowDestruction,
+    WaitingForStartingCountdownTimer,
 }
 
 public ref struct Game
@@ -13,21 +14,27 @@ public ref struct Game
     const int FONT_SIZE = 25;
     const float ROW_DESTRUCTION_ANIMATION_TIME = 0.5f;
 
+#if DEBUG
+    const float START_COUNTDOWN_ANIMATION_TIME = 0.0f;
+#else
+    const float START_COUNTDOWN_ANIMATION_TIME = 3f;
+#endif
+
     private TetrisField _field;
     private TetrisFieldRenderer _fieldRenderer = new();
     private PlayerShapeController _playerShapeController;
 
-    private GameState _state = GameState.Playing;
+    private GameState _state = GameState.WaitingForStartingCountdownTimer;
 
     private ReadOnlySpan<int> _rowsThatAreBeingDestroyed = default;
 
-    private float _timeSinceStart = 0f;
+    private float _playtime = 0f;
     private float _timeSinceLastStateChange = 0f;
 
     private float _dropTimer = 0f;
 
     private int _linesDestroyed = 0;
-    private int _level = 1;
+    private int _level = 0;
     private int _score = 0;
 
     public Game(int fieldSizeX, int fieldSizeY)
@@ -45,13 +52,13 @@ public ref struct Game
         }
 
         var dt = Raylib.GetFrameTime();
-        _timeSinceStart += dt;
         _timeSinceLastStateChange += dt;
 
         switch (_state)
         {
             case GameState.Playing:
                 {
+                    _playtime += dt;
                     _level = CalculateLevel(_linesDestroyed);
                     _dropTimer += dt;
 
@@ -104,20 +111,46 @@ public ref struct Game
                     }
                 }
                 break;
+
+            case GameState.WaitingForStartingCountdownTimer:
+                {
+                    if (_timeSinceLastStateChange >= START_COUNTDOWN_ANIMATION_TIME)
+                    {
+                        ChangeState(GameState.Playing);
+                    }
+                }
+                break;
         }
 
         var fieldRect = TetrisFieldRenderer.CalculateFieldOuterRect(in _field);
 
         _fieldRenderer.RenderFieldBackGround(_field);
-        _fieldRenderer.RenderShapeDropPreview(_field, _playerShapeController.CurrentlyControlledTiles);
-        _fieldRenderer.RenderFieldTiles(_field, _rowsThatAreBeingDestroyed, _timeSinceLastStateChange / ROW_DESTRUCTION_ANIMATION_TIME);
+
+        if (_state == GameState.WaitingForStartingCountdownTimer)
+        {
+            var number = (int)_timeSinceLastStateChange + 1;
+            var text = $"{number}";
+
+            var t = _timeSinceLastStateChange - (int)_timeSinceLastStateChange;
+
+            var fontSize = Utils.LerpClamped(300f, 80f, float.Pow(t, 1.5f) * 2f);
+
+            var pos = fieldRect.Center - (Raylib.MeasureTextEx(Raylib.GetFontDefault(), text, fontSize, 0f) * 0.5f);
+
+            Raylib.DrawTextEx(Raylib.GetFontDefault(), text, pos, fontSize, 0f, Color.RayWhite);
+        }
+        else
+        {
+            _fieldRenderer.RenderFieldTiles(_field, _rowsThatAreBeingDestroyed, _timeSinceLastStateChange / ROW_DESTRUCTION_ANIMATION_TIME);
+            _fieldRenderer.RenderShapeDropPreview(_field, _playerShapeController.CurrentlyControlledTiles);
+        }
 
         var previewRect = new Rectangle(fieldRect.Position + new Vector2(fieldRect.Width, 0f), fieldRect.Size / 2f);
 
         _fieldRenderer.RenderPreviewField
         (
             previewRect,
-            [_playerShapeController.PeekShape(0), _playerShapeController.PeekShape(1), _playerShapeController.PeekShape(2)]
+            stackalloc TetrisShapeData.TetrisShape[] { _playerShapeController.PeekShape(0), _playerShapeController.PeekShape(1), _playerShapeController.PeekShape(2) }
         );
 
         var uiRect = AppendUIRects
@@ -125,7 +158,7 @@ public ref struct Game
             fieldRect,
             DrawTimeText(fieldRect),
             DrawStatsText(fieldRect),
-            previewRect
+            previewRect with { Width = previewRect.Width + 20f }
         );
 
         return uiRect;
@@ -135,13 +168,13 @@ public ref struct Game
 
     private void Reset(int fieldSizeX, int fieldSizeY)
     {
-        _state = GameState.Playing;
+        _state = GameState.WaitingForStartingCountdownTimer;
         _rowsThatAreBeingDestroyed = default;
-        _timeSinceStart = 0f;
+        _playtime = 0f;
         _timeSinceLastStateChange = 0f;
         _dropTimer = 0f;
         _linesDestroyed = 0;
-        _level = 1;
+        _level = 0;
         _score = 0;
         _field = new(fieldSizeX, fieldSizeY);
         _playerShapeController = new(ref _field);
@@ -157,9 +190,9 @@ public ref struct Game
     {
         var bottomRight = fieldRect.Position + fieldRect.Size + new Vector2(TEXT_PADDING, 0f);
 
-        var minutes = (int)(_timeSinceStart / 60f);
+        var minutes = (int)(_playtime / 60f);
 
-        var text = $"Time\n{minutes.ToString("D2")}:{(_timeSinceStart.RoundToInt() % 60).ToString("D2")}";
+        var text = $"Time\n{minutes.ToString("D2")}:{(_playtime.RoundToInt() % 60).ToString("D2")}";
 
         var textSize = MeasureText(text, Raylib.GetFontDefault(), FONT_SIZE);
 

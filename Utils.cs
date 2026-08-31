@@ -34,6 +34,8 @@ public static class Utils
         return reader.ReadToEnd();
     }
 
+    public static float LerpClamped(float a, float b, float t) => float.Lerp(a, b, float.Clamp(t, 0f, 1f));
+
     public static Rectangle ShrinkWithAspect(this Rectangle rect, float amount, float aspectRatio)
     {
         float width = rect.Width - amount * 2f;

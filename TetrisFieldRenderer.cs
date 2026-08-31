@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Raylib_cs;
 
@@ -40,7 +41,19 @@ public struct TetrisFieldRenderer
 
     public void RenderPreviewField(Rectangle rect, ReadOnlySpan<TetrisShapeData.TetrisShape> shapes)
     {
-        Raylib.DrawRectanglePro(rect, 0f.ToVector2(), 0f, Color.Black.WithAlpha(0.2f));
+        Raylib.DrawRectangleLinesEx(rect, 5f, Color.Blue);
+        Raylib.DrawRectangleGradientV
+        (
+            rect.X.RoundToInt(), rect.Y.RoundToInt(),
+            rect.Width.RoundToInt(), rect.Height.RoundToInt(),
+            top: Color.DarkBlue.WithAlpha(0.2f),
+            bottom: Color.Black.WithAlpha(0.2f)
+        );
+
+        var (text, fontSize) = ("Next", 40);
+
+        Raylib.DrawText(text, (rect.X + (rect.Width - Raylib.MeasureText(text, fontSize)) * 0.5f).RoundToInt(), rect.Y.RoundToInt() + 20, fontSize, Color.RayWhite);
+
         var innerRect = rect.ShrinkWithAspect(25f, _previewField.Width.AsFloat() / _previewField.Height.AsFloat());
 
         _previewField.Clear();
@@ -71,12 +84,30 @@ public struct TetrisFieldRenderer
             startY += 3;
         }
 
-        RenderFieldTilesInternal(_previewField, innerRect, [], 0f);
+        RenderFieldTilesInternal(_previewField, innerRect, [], 0f, false);
     }
 
-    private void RenderFieldTilesInternal(in TetrisField field, Rectangle innerRect, ReadOnlySpan<int> rowsThatAreBeingDestroyed, float animationProgress)
+    private void RenderFieldTilesInternal(in TetrisField field, Rectangle innerRect, ReadOnlySpan<int> rowsThatAreBeingDestroyed, float animationProgress, bool enableShadows)
     {
         var tileSize = new Vector2(innerRect.Width / field.Width, innerRect.Height / field.Height);
+
+        if (enableShadows)
+        {
+            for (var y = 0; y < field.Height; y++)
+            {
+                for (var x = 0; x < field.Width; x++)
+                {
+                    if (field[x, y] == TetrisTile.None)
+                    {
+                        continue;
+                    }
+
+                    var position = GetTileRenderPosition(innerRect, tileSize, x, y) + tileSize * 0.2f;
+
+                    Raylib.DrawRectanglePro(new(position, tileSize), 0f.ToVector2(), 0f, Color.Black.WithAlpha(0.5f));
+                }
+            }
+        }
 
         {
             Raylib.BeginShaderMode(_tileShader);
@@ -117,10 +148,12 @@ public struct TetrisFieldRenderer
 
             Raylib.SetShaderValue(_tileDestructionShader, timeUniformLocation, (float)Raylib.GetTime(), ShaderUniformDataType.Float);
 
-            for (var y = 0; y < rowsThatAreBeingDestroyed.Length; y++)
+            foreach (var y in rowsThatAreBeingDestroyed)
             {
                 for (var x = 0; x < field.Width; x++)
                 {
+                    // Debug.Assert(field[x, y] != TetrisTile.None, "Destroyable row cant contain Empty tiles");
+
                     var position = GetTileRenderPosition(innerRect, tileSize, x, y);
 
                     Raylib.DrawRectanglePro
@@ -139,7 +172,7 @@ public struct TetrisFieldRenderer
     public void RenderFieldTiles(in TetrisField field, ReadOnlySpan<int> rowsThatAreBeingDestroyed, float animationProgress)
     {
         var innerRect = CalculateFieldRect(field, PADDING + BORDER_WIDTH);
-        RenderFieldTilesInternal(field, innerRect, rowsThatAreBeingDestroyed, animationProgress);
+        RenderFieldTilesInternal(field, innerRect, rowsThatAreBeingDestroyed, animationProgress, true);
     }
 
     private static Vector2 GetTileRenderPosition(Rectangle innerRect, Vector2 tileSize, int x, int y)
@@ -242,7 +275,7 @@ public struct TetrisFieldRenderer
         (
             fieldRect.Position.X.RoundToInt(), fieldRect.Position.Y.RoundToInt(),
             fieldRect.Width.RoundToInt(), fieldRect.Height.RoundToInt(),
-            Color.FromHSV(250f, 0.88f, 0.3f), Color.FromHSV(230f, 0.5f, 0.15f)
+            Color.FromHSV(250f, 0.88f, 0.4f), Color.FromHSV(230f, 0.5f, 0.3f)
         );
 
         var tileSize = new Vector2(fieldRect.Width / field.Width, fieldRect.Height / field.Height);
