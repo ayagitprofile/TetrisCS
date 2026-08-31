@@ -6,6 +6,7 @@ enum GameState
     Playing,
     RowDestruction,
     WaitingForStartingCountdownTimer,
+    Paused
 }
 
 public ref struct Game
@@ -15,7 +16,7 @@ public ref struct Game
     const float ROW_DESTRUCTION_ANIMATION_TIME = 0.5f;
 
 #if DEBUG
-    const float START_COUNTDOWN_ANIMATION_TIME = 0.0f;
+    const float START_COUNTDOWN_ANIMATION_TIME = 1.0f;
 #else
     const float START_COUNTDOWN_ANIMATION_TIME = 3f;
 #endif
@@ -54,6 +55,14 @@ public ref struct Game
         if (Raylib.IsKeyPressed(KeyboardKey.F1))
         {
             _drawHelp = !_drawHelp;
+        }
+        if (Raylib.IsKeyPressed(KeyboardKey.Space))
+        {
+            ChangeState(_state == GameState.Paused ? GameState.Playing : GameState.Paused);
+        }
+        if (Raylib.IsWindowMinimized() || !Raylib.IsWindowFocused())
+        {
+            ChangeState(GameState.Paused);
         }
 
         var dt = Raylib.GetFrameTime();
@@ -168,6 +177,15 @@ public ref struct Game
 
         DrawControlsGuide(fieldRect);
 
+        if (_state == GameState.Paused && (_timeSinceLastStateChange * 1.5f).RoundToInt() % 2 == 0)
+        {
+            var font = Raylib.GetFontDefault();
+            var (text, fontSize, spacing) = ("||", 175f, 35f);
+            var pos = fieldRect.Center - (Raylib.MeasureTextEx(font, text, fontSize, spacing) * 0.5f);
+
+            Raylib.DrawTextEx(font, text, pos, fontSize, spacing, Color.RayWhite);
+        }
+
         return uiRect;
     }
 
@@ -182,19 +200,17 @@ public ref struct Game
         const int HELP_FONT_SIZE = 20;
         const float SPACING = 2f;
 
-        {
-            const string TEXT = "Help\nF1\n\nStrafe left\nA or LEFT\n\nStrafe right\nD or RIGHT\n\nRotate\nW or UP\n\nDrop\nS or DOWN\n\nReset\nR or F5\n\nPause\nSpace\n\nExit\nEscape";
+        const string TEXT = "Help\nF1\n\nStrafe left\nA or LEFT\n\nStrafe right\nD or RIGHT\n\nRotate\nW or UP\n\nDrop\nS or DOWN\n\nReset\nR or F5\n\nPause\nSpace\n\nExit\nEscape";
 
-            var text = _drawHelp ? TEXT : "Help\nF1";
+        var text = _drawHelp ? TEXT : "Help\nF1";
 
-            var textSize = Raylib.MeasureTextEx(font, text, HELP_FONT_SIZE, SPACING);
+        var textSize = Raylib.MeasureTextEx(font, text, HELP_FONT_SIZE, SPACING);
 
-            var pos = new Vector2(fieldRect.X - textSize.X - TEXT_PADDING, y);
+        var pos = new Vector2(fieldRect.X - textSize.X - TEXT_PADDING, y);
 
-            y += textSize.Y;
+        y += textSize.Y;
 
-            Raylib.DrawTextEx(font, text, pos, HELP_FONT_SIZE, SPACING, Color.RayWhite);
-        }
+        Raylib.DrawTextEx(font, text, pos, HELP_FONT_SIZE, SPACING, Color.RayWhite);
     }
 
     private void Reset(int fieldSizeX, int fieldSizeY)
