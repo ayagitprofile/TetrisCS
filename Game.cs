@@ -32,14 +32,18 @@ public ref struct Game
 
     public Game(int fieldSizeX, int fieldSizeY)
     {
-        _field = new(fieldSizeX, fieldSizeY);
-        _playerShapeController = new(ref _field);
+        Reset(fieldSizeX, fieldSizeY);
     }
 
     /// <summary> Main game function for updating logic and UI </summary>
     /// <returns> Combined size of all ui </returns>
     public Rectangle Update()
     {
+        if (Raylib.IsKeyPressed(KeyboardKey.R) || Raylib.IsKeyPressed(KeyboardKey.F5))
+        {
+            Reset(_field.Width, _field.Height);
+        }
+
         var dt = Raylib.GetFrameTime();
         _timeSinceStart += dt;
         _timeSinceLastStateChange += dt;
@@ -119,6 +123,20 @@ public ref struct Game
     }
 
     private static int CalculateLevel(int lines) => lines / 10;
+
+    private void Reset(int fieldSizeX, int fieldSizeY)
+    {
+        _state = GameState.Playing;
+        _rowsThatAreBeingDestroyed = default;
+        _timeSinceStart = 0f;
+        _timeSinceLastStateChange = 0f;
+        _dropTimer = 0f;
+        _linesDestroyed = 0;
+        _level = 1;
+        _score = 0;
+        _field = new(fieldSizeX, fieldSizeY);
+        _playerShapeController = new(ref _field);
+    }
 
     private void ChangeState(GameState nextState)
     {
