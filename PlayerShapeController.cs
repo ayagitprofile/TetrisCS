@@ -46,10 +46,20 @@ public struct PlayerShapeController
         return !shapeCanBeDropped;
     }
 
-    public void SpawnNewShape(ref TetrisField field)
+    public bool SpawnNewShape(ref TetrisField field)
     {
-        Debug.Assert(_currentControlledShape.CheckIfShapeCanBeDropped(in field) == false, "Trying to spawn a new shape while one already exists");
-        _currentControlledShape = new(_randomBucket.Pop(), ref field);
+        // var shapeCanBeSpawned = _currentControlledShape.CheckIfShapeCanBeDropped(in field);
+
+        var shape = _randomBucket.Pop();
+
+        var shapeCanBeSpawned = CurrentControlledShape.CheckIfShapeCanBeSpawned(in field, shape);
+
+        if (shapeCanBeSpawned)
+        {
+            _currentControlledShape = new(shape, ref field);
+        }
+
+        return shapeCanBeSpawned;
     }
 
     public void MoveShape(ref TetrisField field, MoveDirection direction)
@@ -88,7 +98,7 @@ struct CurrentControlledShape
 
         _fieldSpaceTilePositions = new (int, int)[TetrisShapeData.TilesPerShape];
 
-        _bottomLeft = ((field.Width - 4) / 2, field.Height - 1 - TetrisShapeData.ShapeDefinition.MATRIX_SIZE);
+        _bottomLeft = ((field.Width - 4) / 2, field.Height - TetrisShapeData.ShapeDefinition.MATRIX_SIZE + 1);
 
         PlaceShapeTiles(ref field, _rotation);
     }
@@ -251,5 +261,32 @@ struct CurrentControlledShape
         {
             SetTiles(ref field);
         }
+    }
+
+    public static bool CheckIfShapeCanBeSpawned(in TetrisField field, TetrisShapeData.TetrisShape shape)
+    {
+        var (startX, startY) = ((field.Width - 4) / 2, field.Height - TetrisShapeData.ShapeDefinition.MATRIX_SIZE + 1);
+
+        var def = TetrisShapeData.GetShapeDefinition(shape);
+
+        for (int y = 0; y < TetrisShapeData.ShapeDefinition.MATRIX_SIZE; y++)
+        {
+            for (var x = 0; x < TetrisShapeData.ShapeDefinition.MATRIX_SIZE; x++)
+            {
+                if (def[x, y, 0] == EMPTY_TILE)
+                {
+                    continue;
+                }
+
+                var (fieldSpacePosX, fieldSpacePosY) = (startX + x, startY + y);
+
+                if (!field.TileIsEmpty(fieldSpacePosX, fieldSpacePosY))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

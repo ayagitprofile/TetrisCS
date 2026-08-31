@@ -6,7 +6,8 @@ enum GameState
     Playing,
     RowDestruction,
     WaitingForStartingCountdownTimer,
-    Paused
+    Paused,
+    GameOver
 }
 
 public ref struct Game
@@ -60,7 +61,7 @@ public ref struct Game
         {
             ChangeState(_state == GameState.Paused ? GameState.Playing : GameState.Paused);
         }
-        if (Raylib.IsWindowMinimized() || !Raylib.IsWindowFocused())
+        if ((Raylib.IsWindowMinimized() || !Raylib.IsWindowFocused()) && _state != GameState.GameOver)
         {
             ChangeState(GameState.Paused);
         }
@@ -96,7 +97,10 @@ public ref struct Game
 
                         if (_playerShapeController.Drop(ref _field))
                         {
-                            _playerShapeController.SpawnNewShape(ref _field);
+                            if (!_playerShapeController.SpawnNewShape(ref _field))
+                            {
+                                ChangeState(GameState.GameOver);
+                            }
                         }
 
                         if (_field.FindDestroyableRows(_playerShapeController.CurrentlyControlledTiles, out var rowsToBeDestroyed))
@@ -182,6 +186,24 @@ public ref struct Game
             var font = Raylib.GetFontDefault();
             var (text, fontSize, spacing) = ("||", 175f, 35f);
             var pos = fieldRect.Center - (Raylib.MeasureTextEx(font, text, fontSize, spacing) * 0.5f);
+
+            Raylib.DrawTextEx(font, text, pos, fontSize, spacing, Color.RayWhite);
+        }
+
+        if (_state == GameState.GameOver)
+        {
+            var font = Raylib.GetFontDefault();
+            var (text, fontSize, spacing) = ("Game Over", 50f, 5f);
+
+            var textSize = Raylib.MeasureTextEx(font, text, fontSize, spacing);
+
+            var pos = fieldRect.Center - textSize * 0.5f;
+
+            var bgRect = new Rectangle(pos, textSize);
+
+            bgRect.Grow(20f);
+
+            Raylib.DrawRectanglePro(bgRect, 0f.ToVector2(), 0f, Color.Black.WithAlpha(0.65f));
 
             Raylib.DrawTextEx(font, text, pos, fontSize, spacing, Color.RayWhite);
         }
